@@ -1,0 +1,62 @@
+services:
+  pg_aziz_fatima:
+    image: postgres:16-alpine
+    container_name: mednet_pg_aziz_fatima
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hospital_aziz_fatima
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_aziz_fatima_data:/var/lib/postgresql/data
+      - ./db/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hospital_aziz_fatima"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pg_faisal:
+    image: postgres:16-alpine
+    container_name: mednet_pg_faisal
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hospital_faisal
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg_faisal_data:/var/lib/postgresql/data
+      - ./db/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hospital_faisal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pg_shaukat_khanum:
+    image: postgres:16-alpine
+    container_name: mednet_pg_shaukat_khanum
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hospital_shaukat_khanum
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5435:5432"
+    volumes:
+      - pg_shaukat_khanum_data:/var/lib/postgresql/data
+      - ./db/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hospital_shaukat_khanum"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pg_aziz_fatima_data:
+  pg_faisal_data:
+  pg_shaukat_khanum_data:

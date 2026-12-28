@@ -1,0 +1,10 @@
+# Core backend & API
+Flask>=3.0.0
+
+# PostgreSQL driver (install whichever matches your Python version; psycopg v3 recommended)
+psycopg[binary]>=3.2.0
+# Alternative driver for Python <= 3.13:
+# psycopg2-binary>=2.9.9
+
+# Optional: load .env automatically
+python-dotenv>=1.0.0
