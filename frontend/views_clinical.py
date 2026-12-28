@@ -96,7 +96,7 @@ def open_book_appointment_dialog(
     grid2.grid_columnconfigure(1, weight=1)
 
     pat_labels = [f"{p['global_health_id']} — {p['full_name']} ({p['home_hospital']})" for p in pats]
-    pat_combo = ttk.Combobox(grid2, values=pat_labels, state="readonly", style="Med.TCombobox")
+    pat_combo = ttk.Combobox(grid2, values=pat_labels, state="normal", style="Med.TCombobox")
     pat_idx = 0
     if preset_patient:
         for i, p in enumerate(pats):
@@ -104,7 +104,7 @@ def open_book_appointment_dialog(
                 pat_idx = i
                 break
     pat_combo.current(pat_idx)
-    form_row(grid2, 0, "PATIENT (Global Health ID — Any Hospital)", pat_combo, 0)
+    form_row(grid2, 0, "PATIENT (Select or Type New Name)", pat_combo, 0)
 
     doc_combo = ttk.Combobox(grid2, values=[], state="readonly", style="Med.TCombobox")
     form_row(grid2, 0, "DOCTOR AT TARGET HOSPITAL", doc_combo, 1)
@@ -186,7 +186,17 @@ def open_book_appointment_dialog(
             messagebox.showwarning("No Doctors", "No doctors available at target hospital.", parent=win)
             return
         tcode = NODE_ORDER[target_combo.current()]
-        pat = pats[pat_combo.current()]
+        raw_pat = pat_combo.get().strip()
+        if not raw_pat:
+            messagebox.showwarning("Missing Field", "Please select an existing patient or enter a new patient name.", parent=win)
+            return
+        if raw_pat in pat_labels:
+            pat = pats[pat_labels.index(raw_pat)]
+            ghid = pat["global_health_id"]
+            pat_name = pat["full_name"]
+        else:
+            ghid = ""
+            pat_name = raw_pat
         doc = filtered_docs[doc_combo.current()]
         reason = reason_entry.get().strip()
         if not reason:
@@ -197,8 +207,8 @@ def open_book_appointment_dialog(
                 {
                     "hospital_code": tcode,
                     "origin_hospital": active_node,
-                    "global_health_id": pat["global_health_id"],
-                    "patient_name": pat["full_name"],
+                    "global_health_id": ghid,
+                    "patient_name": pat_name,
                     "doctor_code": doc["doctor_code"],
                     "appointment_date": date_entry.get().strip(),
                     "appointment_time": time_combo.get().strip().split()[0],
@@ -212,13 +222,16 @@ def open_book_appointment_dialog(
             messagebox.showinfo(
                 "Appointment Booked",
                 f"Created {res['appointment_code']} at {HOSPITAL_NODES[tcode].name}.\n"
-                f"Patient: {pat['full_name']} ({pat['global_health_id']})\n"
+                f"Patient: {res['patient_name']} ({res['global_health_id']})\n"
                 f"Doctor: {doc['full_name']}\n"
                 f"Slot: {res['appointment_date']} {res['appointment_time']}",
                 parent=win,
             )
             win.destroy()
-            on_saved()
+            try:
+                on_saved(tcode)  # type: ignore[call-arg]
+            except TypeError:
+                on_saved()
         except Exception as exc:
             messagebox.showerror("Booking Failed", str(exc), parent=win)
 
@@ -241,7 +254,8 @@ class AppointmentsView(tk.Frame):
         self.get_active_node = get_active_node
         self.get_actor = get_actor
 
-        self.hosp_var = tk.StringVar(value="ALL")
+        self._last_node = get_active_node()
+        self.hosp_var = tk.StringVar(value=self._last_node)
         self.status_var = tk.StringVar(value="ALL")
         self.date_var = tk.StringVar()
         self.search_var = tk.StringVar()
@@ -260,7 +274,7 @@ class AppointmentsView(tk.Frame):
         make_button(
             hdr.actions,
             "+ Book New Appointment",
-            lambda: open_book_appointment_dialog(self, self.api, self.get_active_node(), self.get_actor(), self.refresh),
+            lambda: open_book_appointment_dialog(self, self.api, self.get_active_node(), self.get_actor(), self._on_booked),
             variant="primary",
         ).pack(side="left", padx=(0, 8))
         make_button(hdr.actions, "↻ Refresh", self.refresh, variant="secondary").pack(side="left")
@@ -326,8 +340,13 @@ class AppointmentsView(tk.Frame):
         make_button(ar, "✎ Edit / Reschedule", self._edit_selected, variant="secondary", padx=10, pady=4).pack(side="left", padx=(0, 6))
         make_button(ar, "🗑 Delete", self._delete_selected, variant="soft_danger", padx=10, pady=4).pack(side="right")
 
+    def _on_booked(self, target_hospital: Optional[str] = None) -> None:
+        if target_hospital and self.hosp_var.get() not in ("ALL", target_hospital):
+            self.hosp_var.set(target_hospital)
+        self.refresh()
+
     def _clear_filters(self) -> None:
-        self.hosp_var.set("ALL")
+        self.hosp_var.set(self.get_active_node())
         self.status_var.set("ALL")
         self.date_var.set("")
         self.search_var.set("")
@@ -428,6 +447,10 @@ class AppointmentsView(tk.Frame):
         make_button(btns, "Save Changes", save, variant="primary").pack(side="right")
 
     def refresh(self) -> None:
+        current_node = self.get_active_node()
+        if current_node != self._last_node:
+            self._last_node = current_node
+            self.hosp_var.set(current_node)
         for w in self.banner_box.winfo_children():
             w.destroy()
         try:

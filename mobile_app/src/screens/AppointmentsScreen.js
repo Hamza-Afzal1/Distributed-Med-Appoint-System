@@ -17,12 +17,18 @@ import {
 } from '../components/UI';
 
 export default function AppointmentsScreen({ activeNode, actor, refreshKey, onOpenBook, onToast }) {
-  const [hospital, setHospital] = useState('ALL');
+  const [hospital, setHospital] = useState(activeNode || 'H1');
   const [status, setStatus] = useState('ALL');
   const [search, setSearch] = useState('');
   const [items, setItems] = useState([]);
   const [warnings, setWarnings] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (activeNode) {
+      setHospital(activeNode);
+    }
+  }, [activeNode]);
 
   const load = useCallback(async () => {
     setLoading(true);

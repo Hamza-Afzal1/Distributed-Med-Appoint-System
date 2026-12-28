@@ -646,17 +646,31 @@ class HospitalService:
             raise ValueError("Invalid target hospital code.")
 
         ghid = (data.get("global_health_id") or "").strip().upper()
+        patient_name = (data.get("patient_name") or "").strip()
         doctor_code = (data.get("doctor_code") or "").strip().upper()
         appt_date = _validate_iso_date(data.get("appointment_date") or "", "Appointment date")
         appt_time = _validate_time_hhmm(data.get("appointment_time") or "")
         reason = (data.get("reason") or "").strip()
 
-        if not ghid or not doctor_code or not reason:
+        if (not ghid and not patient_name) or not doctor_code or not reason:
             raise ValueError("Patient, doctor, and reason for visit are required.")
 
-        # Resolve patient from ANY hospital node in the distributed network
-        patient_name = data.get("patient_name")
-        if not patient_name:
+        # Auto-register a new patient with a unique Global Health ID when only a name is provided
+        if not ghid:
+            new_pat = self.create_patient(
+                {
+                    "home_hospital": origin_h,
+                    "full_name": patient_name,
+                    "date_of_birth": data.get("date_of_birth") or "1990-01-01",
+                    "phone": data.get("phone") or "0300-0000000",
+                    "gender": data.get("gender") or "Other",
+                    "blood_group": data.get("blood_group") or "O+",
+                },
+                actor=actor,
+            )
+            ghid = new_pat["global_health_id"]
+            patient_name = new_pat["full_name"]
+        elif not patient_name:
             pat = self.find_patient(ghid)
             if not pat:
                 raise ValueError(f"Patient {ghid} not found across the hospital network.")
@@ -1139,7 +1153,7 @@ class HospitalService:
                 "trend_7d": trend_days,
             },
             "cluster": cluster,
-            "upcoming_appointments": upcoming[:8],
+            "upcoming_appointments": upcoming[:20],
             "recent_activity": logs_res["items"][:8],
             "warnings": warnings,
             "timestamp": self._now_str(),
