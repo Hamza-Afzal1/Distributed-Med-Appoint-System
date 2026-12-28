@@ -66,7 +66,8 @@ distributed_medical_system/
 ## Quick Start (Runs Immediately)
 
 ```powershell
-cd C:\Users\anasj\.antigravity\distributed_medical_system
+git clone https://github.com/anasparvaiz01-png/Distributed-Medical-Appoinment-System.git
+cd Distributed-Medical-Appoinment-System
 python app.py
 ```
 
